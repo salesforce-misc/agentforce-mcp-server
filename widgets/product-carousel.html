@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Product Carousel</title>
+<script>
+if (window.openai && window.openai.notifyIntrinsicHeight) window.openai.notifyIntrinsicHeight(0);
+</script>
+<style>
+  :root {
+    --bg: #ffffff;
+    --text: #1a1a1a;
+    --text-muted: #6b6b6b;
+    --border: #e5e5e5;
+    --card-bg: #ffffff;
+    --card-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    --btn-bg: #1a1a1a;
+    --btn-text: #ffffff;
+    --price: #1a1a1a;
+    --strike: #999;
+    --gradient-start: rgba(255,255,255,0);
+    --gradient-end: rgba(255,255,255,0.95);
+  }
+  [data-theme="dark"] {
+    --bg: #1e1e1e;
+    --text: #e5e5e5;
+    --text-muted: #a0a0a0;
+    --border: #333;
+    --card-bg: #2a2a2a;
+    --card-shadow: 0 1px 4px rgba(0,0,0,0.3);
+    --btn-bg: #e5e5e5;
+    --btn-text: #1a1a1a;
+    --price: #e5e5e5;
+    --strike: #777;
+    --gradient-start: rgba(30,30,30,0);
+    --gradient-end: rgba(30,30,30,0.95);
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: auto;
+    overflow: hidden;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: transparent;
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrapper { padding: 0; }
+  .wrapper:not(:empty) { padding: 4px 0; }
+
+  .message {
+    padding: 0 0 16px 0;
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--text);
+  }
+  .message ul {
+    margin: 6px 0;
+    padding-left: 20px;
+  }
+  .message li {
+    margin: 2px 0;
+  }
+
+  .carousel-container {
+    position: relative;
+    overflow: hidden;
+  }
+  .carousel-track {
+    display: flex;
+    gap: 12px;
+    padding: 4px 16px 16px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .carousel-track::-webkit-scrollbar { display: none; }
+
+  .edge-gradient {
+    position: absolute;
+    top: 0;
+    bottom: 16px;
+    width: 40px;
+    pointer-events: none;
+    z-index: 5;
+  }
+  .edge-gradient.left {
+    left: 0;
+    background: linear-gradient(to right, var(--gradient-end), var(--gradient-start));
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .edge-gradient.right {
+    right: 0;
+    background: linear-gradient(to left, var(--gradient-end), var(--gradient-start));
+  }
+
+  .card {
+    flex: 0 0 200px;
+    scroll-snap-align: start;
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--card-bg);
+    box-shadow: var(--card-shadow);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+  }
+  .card-img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    background: #f0f0f0;
+  }
+  .card-body {
+    padding: 10px 12px 14px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+  .card-title {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .card-price {
+    margin-top: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--price);
+  }
+  .card-price .strike {
+    text-decoration: line-through;
+    color: var(--strike);
+    font-weight: 400;
+    margin-right: 4px;
+  }
+  .card-meta {
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.6;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .card-meta span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .card-meta .meta-icon {
+    width: 14px;
+    text-align: center;
+    flex-shrink: 0;
+    color: var(--text-muted);
+  }
+  .card-desc {
+    margin-top: 6px;
+    font-size: 11px;
+    color: var(--text-muted);
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    flex: 1;
+  }
+  .card-btn {
+    display: inline-block;
+    margin-top: 10px;
+    padding: 6px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    border: none;
+    border-radius: 8px;
+    background: var(--btn-bg);
+    color: var(--btn-text);
+    cursor: pointer;
+    text-align: center;
+    text-decoration: none;
+    transition: opacity 0.15s;
+  }
+  .card-btn:hover { opacity: 0.85; }
+  .nav-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 10;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: var(--card-bg);
+    color: var(--text);
+    font-size: 18px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    transition: opacity 0.2s;
+  }
+  .nav-btn:hover { opacity: 0.8; }
+  .nav-btn.hidden { display: none; }
+  .nav-prev { left: 4px; }
+  .nav-next { right: 4px; }
+
+  .video-container {
+    position: relative;
+    width: 60%;
+    padding-bottom: 33.75%;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #000;
+  }
+  .video-container iframe {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    border: 0;
+  }
+  .video-title {
+    margin-top: 10px;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--text);
+  }
+
+  .guide-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .guide-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--card-bg);
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .guide-btn:hover { opacity: 0.85; }
+  .guide-btn-icon {
+    font-size: 16px;
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+  .recommendations {
+    margin-top: 4px;
+    padding: 12px 0 12px 0;
+    font-size: 16px;
+    line-height: 1.6;
+    color: var(--text);
+  }
+  .recommendations ul {
+    margin: 6px 0;
+    padding-left: 20px;
+  }
+  .recommendations li {
+    margin: 2px 0;
+  }
+
+</style>
+</head>
+<body>
+<div class="wrapper" id="root"></div>
+<script>
+(function() {
+  function notifyHeight(h) {
+    if (window.openai && window.openai.notifyIntrinsicHeight) {
+      window.openai.notifyIntrinsicHeight(h);
+    }
+  }
+
+  function measureAndNotify() {
+    document.body.style.height = "auto";
+    document.body.style.overflow = "visible";
+    document.documentElement.style.height = "auto";
+    document.documentElement.style.overflow = "visible";
+    requestAnimationFrame(function() {
+      var root = document.getElementById("root");
+      var h = root ? root.offsetHeight : 0;
+      notifyHeight(h || 0);
+    });
+  }
+
+  function render(data) {
+    var root = document.getElementById("root");
+    if (!data) { root.innerHTML = ""; notifyHeight(0); return; }
+
+    var message = data.message || "";
+    var products = data.products || [];
+    var recommendations = data.recommendations || "";
+    var video = data.video || null;
+    var guideButtons = data.guideButtons || [];
+
+    var hasContent = message || products.length || video || guideButtons.length;
+    if (!hasContent) { root.innerHTML = ""; notifyHeight(0); return; }
+
+    var html = "";
+
+    if (message) {
+      html += '<div class="message">' + mdToHtml(message) + "</div>";
+    }
+
+    if (video && video.videoUrl) {
+      var embedUrl = video.videoUrl.replace("watch?v=", "embed/").split("&")[0];
+      html += '<div class="video-container">';
+      html += '<iframe src="' + esc(embedUrl) + '" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>';
+      html += "</div>";
+      if (video.title) {
+        html += '<div class="video-title">' + esc(video.title) + "</div>";
+      }
+    }
+
+    if (guideButtons.length) {
+      html += '<div class="guide-buttons">';
+      for (var g = 0; g < guideButtons.length; g++) {
+        var btn = guideButtons[g];
+        html += '<a class="guide-btn" href="' + esc(btn.url) + '" target="_blank" rel="noopener">';
+        html += esc(btn.label);
+        html += '<span class="guide-btn-icon">&#8599;</span>';
+        html += "</a>";
+      }
+      html += "</div>";
+    }
+
+    if (products.length) {
+      html += '<div class="carousel-container">';
+      html += '<button class="nav-btn nav-prev hidden" id="prevBtn" aria-label="Previous">&#8249;</button>';
+      html += '<div class="edge-gradient left" id="gradLeft"></div>';
+      html += '<div class="carousel-track" id="track">';
+      for (var i = 0; i < products.length; i++) {
+        var p = products[i];
+        html += '<div class="card" data-url="' + esc(p.productURL || "") + '">';
+        if (p.imageUrl) html += '<img class="card-img" src="' + esc(p.imageUrl) + '" alt="' + esc(p.title || "") + '" loading="lazy" />';
+        html += '<div class="card-body">';
+        var isRecipe = p.cardType === "recipe";
+        html += '<div class="card-title">' + esc(p.title || (isRecipe ? "Recipe" : "Product")) + "</div>";
+        if (isRecipe) {
+          var hasMeta = p.prepTime || p.cookTime || (p.servings && p.servings !== "0");
+          if (hasMeta) {
+            html += '<div class="card-meta">';
+            if (p.prepTime) html += '<span><span class="meta-icon">&#128339;</span> Prep: ' + esc(p.prepTime) + " min</span>";
+            if (p.cookTime) html += '<span><span class="meta-icon">&#127859;</span> Cook: ' + esc(p.cookTime) + " min</span>";
+            if (p.servings && p.servings !== "0") html += '<span><span class="meta-icon">&#128101;</span> Serves: ' + esc(p.servings) + "</span>";
+            html += "</div>";
+          }
+        } else if (p.ourPrice) {
+          html += '<div class="card-price">';
+          if (p.suggestedPrice && p.suggestedPrice !== p.ourPrice) html += '<span class="strike">' + esc(p.suggestedPrice) + "</span>";
+          html += esc(p.ourPrice);
+          html += "</div>";
+        }
+        if (p.briefDescription) html += '<div class="card-desc">' + esc(p.briefDescription) + "</div>";
+        html += '<button class="card-btn">' + (isRecipe ? "View Recipe" : "View Product") + "</button>";
+        html += "</div></div>";
+      }
+      html += "</div>";
+      html += '<div class="edge-gradient right" id="gradRight"></div>';
+      html += '<button class="nav-btn nav-next hidden" id="nextBtn" aria-label="Next">&#8250;</button>';
+      html += "</div>";
+    }
+
+    if (recommendations) {
+      html += '<div class="recommendations">' + mdToHtml(recommendations) + "</div>";
+    }
+
+    root.innerHTML = html;
+    if (products.length) initCarousel();
+    measureAndNotify();
+  }
+
+  function initCarousel() {
+    var track = document.getElementById("track");
+    var prev = document.getElementById("prevBtn");
+    var next = document.getElementById("nextBtn");
+    var gradLeft = document.getElementById("gradLeft");
+    if (!track || !prev || !next) return;
+
+    function update() {
+      var sl = track.scrollLeft, sw = track.scrollWidth, cw = track.clientWidth;
+      var atStart = sl <= 4;
+      var atEnd = sl + cw >= sw - 4;
+      prev.classList.toggle("hidden", atStart);
+      next.classList.toggle("hidden", atEnd);
+      if (gradLeft) gradLeft.style.opacity = atStart ? "0" : "1";
+    }
+    track.addEventListener("scroll", update, { passive: true });
+    update();
+    prev.addEventListener("click", function() { track.scrollBy({ left: -220, behavior: "smooth" }); });
+    next.addEventListener("click", function() { track.scrollBy({ left: 220, behavior: "smooth" }); });
+
+    track.addEventListener("click", function(e) {
+      var card = e.target.closest(".card");
+      if (!card) return;
+      var url = card.getAttribute("data-url");
+      if (!url) return;
+      if (window.openai && window.openai.openExternal) {
+        window.openai.openExternal({ href: url });
+      } else {
+        window.open(url, "_blank");
+      }
+    });
+  }
+
+  function esc(s) {
+    var d = document.createElement("div");
+    d.appendChild(document.createTextNode(s || ""));
+    return d.innerHTML;
+  }
+
+  function mdToHtml(raw) {
+    var lines = esc(raw).split(/\n/);
+    var out = [];
+    var inList = false;
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      var bullet = line.match(/^(?:[\-\*]|\u2022)\s*(.*)/);
+      if (bullet) {
+        if (!inList) { out.push("<ul>"); inList = true; }
+        out.push("<li>" + inline(bullet[1]) + "</li>");
+      } else {
+        if (inList) { out.push("</ul>"); inList = false; }
+        if (line.trim() === "") {
+          if (out.length && out[out.length - 1] !== "<br>") out.push("<br>");
+        } else {
+          out.push(inline(line));
+        }
+      }
+    }
+    if (inList) out.push("</ul>");
+    return out.join("\n");
+  }
+
+  function inline(s) {
+    return s
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/\*(.+?)\*/g, "<em>$1</em>");
+  }
+
+  function applyTheme() {
+    var theme = (window.openai && window.openai.theme) || "light";
+    document.documentElement.setAttribute("data-theme", theme);
+  }
+
+  function getWidgetData() {
+    var oai = window.openai;
+    if (!oai) return null;
+    return oai.toolOutput || null;
+  }
+
+  function init() {
+    applyTheme();
+    notifyHeight(0);
+    render(getWidgetData());
+  }
+
+  window.addEventListener("openai:set_globals", function(e) {
+    var globals = e.detail && e.detail.globals;
+    if (!globals) return;
+    if (globals.theme !== undefined) applyTheme();
+    if (globals.toolOutput !== undefined) {
+      render(getWidgetData());
+    }
+  });
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>

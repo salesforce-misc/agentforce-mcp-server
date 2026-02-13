@@ -1,0 +1,27 @@
+{
+  "name": "MCP Server",
+  "description": "A Model Context Protocol server built with FastMCP",
+  "repository": "https://github.com/yourusername/mcp-wsi",
+  "keywords": ["mcp", "fastmcp", "python", "ai"],
+  "env": {
+    "SERVER_NAME": {
+      "description": "Name of the MCP server",
+      "value": "My MCP Server"
+    },
+    "LOG_LEVEL": {
+      "description": "Logging level",
+      "value": "INFO"
+    }
+  },
+  "formation": {
+    "web": {
+      "quantity": 1,
+      "size": "eco"
+    }
+  },
+  "buildpacks": [
+    {
+      "url": "heroku/python"
+    }
+  ]
+}

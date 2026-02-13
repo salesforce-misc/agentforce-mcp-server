@@ -1,0 +1,13 @@
+# Files to ignore when deploying to Heroku
+*.md
+!openapi.yaml
+.git
+.gitignore
+.env
+.env.example
+run_server.sh
+.venv/
+venv/
+*.pyc
+__pycache__/
+.pytest_cache/

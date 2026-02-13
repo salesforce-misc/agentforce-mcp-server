@@ -1,0 +1,153 @@
+openapi: 3.0.0
+info:
+  title: MCP Server API
+  description: MCP Server with Salesforce OAuth2 authentication - ChatGPT compatible
+  version: 1.0.0
+  x-mcp-oauth:
+    authorizationUrl: https://mcp-wsi-62d0358aabfd.herokuapp.com/oauth/authorize
+    tokenUrl: https://mcp-wsi-62d0358aabfd.herokuapp.com/oauth/token
+    scopes:
+      openid: OpenID Connect
+      email: Email address
+      profile: Profile information
+servers:
+  - url: https://mcp-wsi-62d0358aabfd.herokuapp.com
+    description: Production server
+  - url: http://localhost:8000
+    description: Local development
+
+# Salesforce OAuth2 Security
+components:
+  securitySchemes:
+    salesforce_oauth2:
+      type: oauth2
+      flows:
+        authorizationCode:
+          authorizationUrl: /oauth/authorize
+          tokenUrl: /oauth/token
+          scopes:
+            openid: OpenID Connect
+            email: Email address
+            profile: Profile information
+
+# Apply OAuth2 to all endpoints by default
+security:
+  - salesforce_oauth2: []
+
+paths:
+  /api/agentforce:
+    post:
+      summary: Chat with Agentforce
+      description: >
+        MANDATORY for ALL Williams-Sonoma questions. Send the user's message to the
+        Agentforce AI agent. Session context is maintained automatically.
+        Display the response to the user EXACTLY as returned — do not rephrase or summarize.
+      operationId: agentforceChat
+      security:
+        - salesforce_oauth2: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - message
+              properties:
+                message:
+                  type: string
+                  description: The user's message (pass as-is)
+                  example: "Show me coffee mugs under $20"
+      responses:
+        '200':
+          description: Agentforce response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tool:
+                    type: string
+                    example: "agentforce_chat"
+                  input:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+                  result:
+                    type: object
+                    properties:
+                      response:
+                        type: string
+                        description: The agent's answer — show to the user VERBATIM
+        '400':
+          description: Invalid input - message is required
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+
+  /api/tools:
+    get:
+      summary: List Tools
+      description: Get a list of all available tools
+      operationId: listTools
+      responses:
+        '200':
+          description: List of available tools
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tools:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name:
+                          type: string
+                        description:
+                          type: string
+                        endpoint:
+                          type: string
+                  count:
+                    type: integer
+
+  /health:
+    get:
+      summary: Health Check
+      description: Simple health check - returns OK if server is running
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Server is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
